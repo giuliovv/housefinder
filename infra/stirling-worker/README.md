@@ -94,3 +94,12 @@ The search page sometimes took longer than the 15 s read timeout (21 and 26 Nov)
 The first results page of every Property Hive agency now waits up to 45 s and retries once after a timeout
 (`http.get_first_page`). Image digest `sha256:c2f337f009e9f946b39ac38336114bfbc8cc349e51da6c906b7b00e21ed70c78`
 (tag `retry-20261126`) contains it and is the stack default.
+
+## 2026-12-04 for-sale search
+
+The worker also runs the for-sale search when invoked with `{"market": "sales"}` (done by `.github/workflows/refresh-sales.yml` via
+`ops/invoke_stirling.py --market sales`). It keeps its own state (`inbox/stirling-sales-state.json`), result
+(`inbox/stirling-sales.json`) and listing/history files (`analytics/sales/`), has its own 48h cooldown, and never starts within
+24h of a lettings attempt (nor the lettings run within 24h of a sales attempt), so the site still sees at most one run a day with the same
+60-request budget. A lettings block holds the sales run back too, and the block record is shared. Image digest
+`sha256:529923c328296ddc7c2a7066add316b8cccf3f950c49829a01d6684a9b7be903` (tag `sales-20261204`).

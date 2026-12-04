@@ -64,13 +64,28 @@ jobs:
           aws s3 cp "s3://$BUCKET/analytics/sales/history.json" work/sales/history.json || echo "no sales history yet"
           aws s3 cp "s3://$BUCKET/killswitch.json" killswitch.json || echo '{"disabled": []}' > killswitch.json
 
-      # Stirling Ackroyd is left out on purpose (only its Ireland worker may request it); the sales registry has no entry for it.
+      # Only the Ireland worker may request Stirling Ackroyd (own 48h cooldown for sales, never within 24h of its lettings run).
+      # A failure here must not stop the other agencies.
+      - name: Invoke Ireland Stirling worker (sales)
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          aws s3 cp "s3://$BUCKET/inbox/stirling-sales-state.json" /tmp/stirling-sales-state.json || echo "no Stirling sales state file"
+          python3 -m ops.invoke_stirling --market sales --state /tmp/stirling-sales-state.json --out-dir alerts
+
+      - name: Fetch Stirling sales results
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          aws s3 cp "s3://$BUCKET/inbox/stirling-sales.json" /tmp/stirling-sales.json || echo "no Stirling sales inbox file"
+          aws s3 cp "s3://$BUCKET/inbox/stirling-sales-state.json" /tmp/stirling-sales-state.json || echo "no Stirling sales state file"
+
       - name: Scrape for-sale listings
         if: steps.guard.outputs.skip != 'true'
         run: >
           python -m scraper.refresh --market sales
           --listings work/sales/listings.json --history work/sales/history.json
           --per-agency 800 --max-pages 90 --max-minutes 180 --killswitch killswitch.json
+          --inject /tmp/stirling-sales.json --stirling-state /tmp/stirling-sales-state.json
+          --exclude-agency stirlingackroyd
 
       # Saved even when the scrape step fails part-way, so progress isn't lost; skipped if nothing was produced.
       - name: Save sales data
@@ -90,3 +105,9 @@ jobs:
           }))
           PY
           aws s3 cp work/sales/last-run.json "s3://$BUCKET/analytics/sales/last-run.json" --quiet || true
+
+      # A failed Lambda invocation leaves an alert file; hand it to the host watcher like the lettings run does.
+      - name: Forward alerts
+        if: always() && steps.guard.outputs.skip != 'true'
+        run: |
+          if ls alerts/*.json > /dev/null 2>&1; then aws s3 cp alerts/ "s3://$BUCKET/alerts/pending/" --recursive --quiet || true; fi

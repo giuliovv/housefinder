@@ -7,7 +7,7 @@ Each URL was checked on 2026-12-04 with scripts/discover_sales_urls.py: the plat
 on it. Left out for now:
   * homeflow agencies and Foxtons (need the dev host's real browser / own handling),
   * acquaint agencies (the sales menu id differs per agency),
-  * Stirling Ackroyd (only the Ireland worker may request it, see infra/stirling-worker/README.md),
+  * Stirling Ackroyd (only the Ireland worker may request it, see infra/stirling-worker/README.md; its sales URL is WORKER_ONLY_SALES_URLS),
   * mayandco (its sales page showed no listings).
 In sales mode every parser still writes the asking price into `price_pcm` (see scraper/price.py MARKET).
 """
@@ -80,6 +80,16 @@ SALES_SEARCH_URLS: dict[str, str] = {
     "wjmeade": "https://wjmeade.co.uk/properties-for-sale",
     "woodward": "https://woodward.co.uk/properties/for-sale",
 }
+
+
+# Requested only by the Ireland worker (ops/stirling_worker.py, event {"market": "sales"}), never by the nightly GitHub run.
+WORKER_ONLY_SALES_URLS: dict[str, str] = {
+    "stirlingackroyd": "https://www.stirlingackroyd.com/property-search/?department=residential-sales&view=grid",
+}
+
+
+def worker_sales_config(key: str) -> AgencyConfig:
+    return dataclasses.replace(AGENCIES[key], search_url=WORKER_ONLY_SALES_URLS[key])
 
 
 def sales_agencies() -> dict[str, AgencyConfig]:
