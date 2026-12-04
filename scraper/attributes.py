@@ -184,6 +184,20 @@ def extract_attributes(
     if found:
         attrs["amenities"] = found
 
+    sales_text = " ".join([*labelled, free])
+    tenure = re.search(r"\b(share of freehold|freehold|leasehold)\b", sales_text, re.I)
+    if tenure:
+        attrs["tenure"] = tenure.group(1).lower()
+    lease = re.search(r"\b(\d{2,4})\s*(?:years?|yrs?)\b[^.]{0,30}\blease\b|\blease\b[^.]{0,40}?\b(\d{2,4})\s*(?:years?|yrs?)\b", sales_text, re.I)
+    if lease:
+        years = int(lease.group(1) or lease.group(2))
+        if 1 <= years <= 999:
+            attrs["lease_years"] = years
+    for key, pattern in (("service_charge", r"service\s+charge[^£\d]{0,40}£\s*([\d,]+(?:\.\d+)?)"), ("ground_rent", r"ground\s+rent[^£\d]{0,40}£\s*([\d,]+(?:\.\d+)?)")):
+        m = re.search(pattern, sales_text, re.I)
+        if m:
+            attrs[key] = float(m.group(1).replace(",", ""))
+
     for key in ("lat", "lon"):
         if extra.get(key) is not None:
             attrs[key] = round(float(extra[key]), 6)

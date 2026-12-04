@@ -22,6 +22,7 @@ from .cli import build_scraper
 from . import http
 from .http import Blocked
 from .keys import key_for, namespaced_source_id
+from . import price as price_mod
 from .price import clean_price_text, implausible_reason
 from .london import is_london
 
@@ -55,13 +56,24 @@ def _flag_implausible_price(summary):
     return dataclasses.replace(summary, price_pcm=None, price_flag=reason)
 
 
+_SOLD_IN_PRICE = re.compile(r"^\s*(sold stc|sold subject to contract|sold|sstc|under offer|sale agreed)\b", re.IGNORECASE)
+
+
+def _status_from_price_text(summary):
+    """Some sales cards show "Sold: Asking price £…" or "Sold STC - £…" only in the price line."""
+    if summary.status or price_mod.MARKET != "sales":
+        return summary
+    m = _SOLD_IN_PRICE.match(summary.price_text or "")
+    return dataclasses.replace(summary, status=m.group(1).title()) if m else summary
+
+
 def _has_known(known: dict[str, dict], cfg) -> bool:
     return any(row.get("summary", {}).get("agency") == cfg.key for row in known.values())
 
 
 DEFAULT_MAX_DETAILS_PER_RUN = 150   # new listings' pages fetched per agency per run; a big new agency is onboarded over a few days, not in one burst
 REQUEST_LOG: dict[str, int] = {}    # agency key -> requests made to it in this process (saved to the history by refresh.py)
-_NOT_AVAILABLE = re.compile(r"^(let|let agreed|under offer|reserved|sstc|agreement signed)$", re.IGNORECASE)
+_NOT_AVAILABLE = re.compile(r"^(let|let agreed|under offer|reserved|sstc|agreement signed|sold|sold stc|sold subject to contract|sale agreed|exchanged|completed)$", re.IGNORECASE)
 
 
 def scrape_agency(cfg, per_agency: int, max_pages: int, known: dict[str, dict] | None = None) -> tuple[list[dict], bool] | None:
@@ -109,10 +121,11 @@ def scrape_agency(cfg, per_agency: int, max_pages: int, known: dict[str, dict] |
         truncated = len(summaries) > per_agency
         summaries = summaries[:per_agency]
         # some agencies list parking spaces / garages / single rooms among lettings
-        summaries = [x for x in summaries if x.price_pcm is None or x.price_pcm >= MIN_PLAUSIBLE_RENT_PCM]
+        if price_mod.MARKET == "rent":
+            summaries = [x for x in summaries if x.price_pcm is None or x.price_pcm >= MIN_PLAUSIBLE_RENT_PCM]
         if cfg.london_only:
             summaries = [x for x in summaries if is_london(x.address)]
-        summaries = [_flag_implausible_price(x) for x in summaries]
+        summaries = [_status_from_price_text(_flag_implausible_price(x)) for x in summaries]
         seen: set[str] = set()
         summaries = [x for x in summaries if not (_listing_key(x) in seen or seen.add(_listing_key(x)))]
         for i, summary in enumerate(summaries, 1):

@@ -28,12 +28,33 @@ _PCM_UNIT = re.compile(r"^\s*(?:pcm|p\.c\.m|pm|p/m|per\s+(?:calendar\s+)?month|a
 _PW_UNIT = re.compile(r"^\s*(?:pw|p\.w|p/w|per\s+week|/\s*week|a\s+week|weekly)\b")
 
 
+# "rent" (default) or "sales": the sales collector (scraper/sales_agencies.py) reuses every parser, and each stores the
+# parsed figure in `price_pcm`. In sales mode that field holds the asking price in GBP, not a monthly rent.
+MARKET = "rent"
+MIN_SALE_PRICE = 20_000
+MAX_SALE_PRICE = 150_000_000
+
+
+def set_market(market: str) -> None:
+    global MARKET
+    if market not in ("rent", "sales"):
+        raise ValueError(market)
+    MARKET = market
+
+
 def parse_price_pcm(text: str | None) -> float | None:
     """Monthly rent from agency price text. When the text states both ("£26,000 pcm (£6,000 pw)") the
     monthly figure is used as written; a lone weekly figure is converted."""
     if not text:
         return None
     lowered = text.lower()
+    if MARKET == "sales":
+        # an asking price: the first sizeable amount ("Guide price £450,000", "£2,000,000Guide Price"); never a weekly figure
+        for m in _NUMBER_RE.finditer(lowered):
+            amount = float(m.group().replace(",", ""))
+            if amount >= 10_000:
+                return amount
+        return None
     amounts = [(float(m.group().replace(",", "")), lowered[m.end() : m.end() + 24]) for m in _NUMBER_RE.finditer(lowered)]
     if not amounts:
         return None  # e.g. "POA", "Price on application"
@@ -65,6 +86,12 @@ def implausible_reason(price_pcm: float | None, bedrooms: int | None) -> str | N
     isn't plausible we'd rather show "price unknown" than a wrong number that
     wrecks sorting and the price filters."""
     if price_pcm is None:
+        return None
+    if MARKET == "sales":
+        if price_pcm > MAX_SALE_PRICE:
+            return "price too high to be a sale price"
+        if price_pcm < MIN_SALE_PRICE:
+            return "price too low to be a sale price"
         return None
     if price_pcm > MAX_PCM:
         return "price too high to be a monthly rent"

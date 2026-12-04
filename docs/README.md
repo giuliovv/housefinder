@@ -5,6 +5,7 @@
 | [Getting started](getting-started.md) | Run it locally and get the data |
 | [Frontend](frontend.md) | The app, its pages and where the code is |
 | [Scraper](scraper.md) | How agency sites are parsed, adding an agency, being polite |
+| [Sales data](sales.md) | The buy-side collector: what it scrapes, when, where it is stored |
 | [Style matching](style-matching.md) | CLIP embeddings, swipe preference, ranking |
 | [Operations](operations.md) | Alerts, usage counters, campaign links, the /stats page, cost guard |
 | [Shared lists](shared-lists.md) | How shared shortlists work and are deleted |

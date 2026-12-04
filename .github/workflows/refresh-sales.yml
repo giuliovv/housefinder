@@ -1,0 +1,92 @@
+name: Collect sales listings
+
+# Data collection only: scrapes the for-sale search pages of the agencies we already scrape for lettings, into their
+# own files (analytics/sales/ in S3). It never touches the lettings data, the site or the embeddings, and nothing is
+# deployed. Runs in the evening, well away from the lettings refresh (05:23 UTC, with fallbacks at 11:47 and 17:13).
+on:
+  schedule:
+    - cron: "41 20 * * *"
+  workflow_dispatch: {}
+
+# One sales run at a time (its own group, so it never queues behind or cancels the lettings run).
+concurrency:
+  group: refresh-sales
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+  actions: read
+
+env:
+  AWS_REGION: us-east-1
+  BUCKET: housefinder-frontend-854656252703
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      # Be polite to the agencies: never run at the same moment as the lettings refresh.
+      - name: Skip if the lettings refresh is running
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          running=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh-and-deploy.yml/runs?status=in_progress" --jq '.total_count')
+          if [ "$running" != "0" ]; then echo "lettings refresh in progress; skipping tonight"; echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.guard.outputs.skip != 'true'
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          role-to-assume: arn:aws:iam::854656252703:role/housefinder-github-deploy
+          role-duration-seconds: 14400
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: actions/setup-python@v5
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install scraper dependencies
+        if: steps.guard.outputs.skip != 'true'
+        run: pip install -r requirements.txt
+
+      - name: Pull sales data and the kill switch
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          mkdir -p work/sales
+          aws s3 cp "s3://$BUCKET/analytics/sales/listings.json" work/sales/listings.json || echo "no sales listings yet"
+          aws s3 cp "s3://$BUCKET/analytics/sales/history.json" work/sales/history.json || echo "no sales history yet"
+          aws s3 cp "s3://$BUCKET/killswitch.json" killswitch.json || echo '{"disabled": []}' > killswitch.json
+
+      # Stirling Ackroyd is left out on purpose (only its Ireland worker may request it); the sales registry has no entry for it.
+      - name: Scrape for-sale listings
+        if: steps.guard.outputs.skip != 'true'
+        run: >
+          python -m scraper.refresh --market sales
+          --listings work/sales/listings.json --history work/sales/history.json
+          --per-agency 800 --max-pages 90 --max-minutes 180 --killswitch killswitch.json
+
+      # Saved even when the scrape step fails part-way, so progress isn't lost; skipped if nothing was produced.
+      - name: Save sales data
+        if: always() && steps.guard.outputs.skip != 'true'
+        run: |
+          [ -f work/sales/listings.json ] && aws s3 cp work/sales/listings.json "s3://$BUCKET/analytics/sales/listings.json" --quiet || true
+          [ -f work/sales/history.json ] && aws s3 cp work/sales/history.json "s3://$BUCKET/analytics/sales/history.json" --quiet || true
+          python3 - <<'PY'
+          import datetime, json, pathlib
+          p = pathlib.Path("work/sales/listings.json")
+          rows = json.loads(p.read_text()) if p.exists() else []
+          live = [r for r in rows if not r.get("off_market")]
+          pathlib.Path("work/sales/last-run.json").write_text(json.dumps({
+              "finished_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "listings": len(rows), "on_market": len(live),
+              "agencies": len({r["summary"]["agency"] for r in live}),
+          }))
+          PY
+          aws s3 cp work/sales/last-run.json "s3://$BUCKET/analytics/sales/last-run.json" --quiet || true

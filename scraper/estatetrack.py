@@ -23,7 +23,8 @@ from .attributes import extract_attributes
 from .models import ListingDetail, ListingSummary
 from .price import parse_price_pcm
 
-_SLUG_RE = re.compile(r"^/property-to-rent/([^/?#]+)")
+# listing pages live under /property-to-rent/ for lettings and /property-for-sale/ for sales
+_SLUG_RE = re.compile(r"^/property-(?:to-rent|for-sale)/([^/?#]+)")
 
 
 class EstateTrackScraper(PlatformScraper):
@@ -55,7 +56,7 @@ class EstateTrackScraper(PlatformScraper):
                 return
 
     def _parse_card(self, agency: str, card: Tag, page_url: str) -> ListingSummary | None:
-        link = card.select_one('a[href^="/property-to-rent/"]')
+        link = card.select_one('a[href^="/property-to-rent/"], a[href^="/property-for-sale/"]')
         match = _SLUG_RE.match(link["href"]) if link else None
         if link is None or match is None:
             return None
@@ -115,7 +116,7 @@ def _cards(soup: BeautifulSoup) -> list[Tag]:
     """One element per listing: the nearest ancestor of each card link that
     also holds the price (the card's `group` wrapper)."""
     cards: list[Tag] = []
-    for a in soup.select('a[href^="/property-to-rent/"]'):
+    for a in soup.select('a[href^="/property-to-rent/"], a[href^="/property-for-sale/"]'):
         node = a
         while node is not None and not (node.name == "div" and node.find(string=re.compile(r"£\s*[\d,]+"))):
             node = node.parent

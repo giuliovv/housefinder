@@ -63,7 +63,7 @@ class StarberryScraper(PlatformScraper):
     def _parse_card(self, agency: str, card: Tag, page_url: str) -> ListingSummary | None:
         # Three card layouts exist across Starberry themes (Dexters: li.result,
         # Jonathan Arron: figure.card, Battersea & Nine Elms: li.property).
-        link = card.select_one('a[href*="/property-for-rent/"]')
+        link = card.select_one('a[href*="/property-for-rent/"], a[href*="/property-for-sale/"]')
         if link is None:
             return None
         title = card.select_one("h2, h3, .item-address, .property-title")

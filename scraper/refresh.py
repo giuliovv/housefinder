@@ -38,9 +38,11 @@ import re
 import time
 
 from .agencies import AGENCIES
+from .sales_agencies import sales_agencies
 from . import killswitch, history as history_mod
 from . import keys
 from .export import BLOCKED, REQUEST_LOG, scrape_agency
+from . import price as price_mod
 from .price import clean_price_text, implausible_reason
 
 MISS_THRESHOLD = 2
@@ -51,7 +53,7 @@ BLOCK_GRACE_DAYS = 7
 RETENTION_DAYS = 90
 MAX_INJECT_AGE_HOURS = 36
 BLOCK_BACKOFF_DAYS = 3
-_UNAVAILABLE_STATUS = re.compile(r"^(let|let agreed|under offer|reserved|sstc|agreement signed)$", re.IGNORECASE)
+_UNAVAILABLE_STATUS = re.compile(r"^(let|let agreed|under offer|reserved|sstc|agreement signed|sold|sold stc|sold subject to contract|sale agreed|exchanged|completed)$", re.IGNORECASE)
 
 
 listing_key = keys.listing_key
@@ -270,16 +272,21 @@ def main() -> None:
     parser.add_argument("--max-minutes", type=float, default=None, help="stop starting new agencies after this long; the rest are deferred to the next run")
     parser.add_argument("--inject", type=pathlib.Path, action="append", help="pre-scraped results from --dump to merge in (repeatable)")
     parser.add_argument("--exclude-agency", action="append", default=[], help="never scrape this agency locally (repeatable)")
+    parser.add_argument("--market", choices=["rent", "sales"], default="rent", help="sales: scrape the for-sale search pages (scraper/sales_agencies.py) into their own files; price_pcm then holds the asking price")
     parser.add_argument("--stirling-state", type=pathlib.Path, help="Lambda state file for block/failure backoff")
     args = parser.parse_args()
     if not args.dump and not args.listings:
         parser.error("--listings is required unless --dump is used")
 
+    registry = AGENCIES
+    if args.market == "sales":
+        price_mod.set_market("sales")
+        registry = sales_agencies()
     now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     disabled = killswitch.load(args.killswitch)
     if disabled:
         print(f"kill switch: not scraping {sorted(disabled)}")
-    agencies = [c for c in AGENCIES.values() if (not args.platform or c.platform in args.platform) and c.key not in disabled]
+    agencies = [c for c in registry.values() if (not args.platform or c.platform in args.platform) and c.key not in disabled]
 
     if args.dump:
         scraped = _scrape(agencies, args.per_agency, args.max_pages)
@@ -409,7 +416,7 @@ def main() -> None:
     args.listings.write_text(json.dumps(merged, ensure_ascii=False, indent=2))
     live = sum(1 for l in merged if not l.get("off_market"))
     print(f"wrote {len(merged)} listings ({live} on market) to {args.listings}")
-    print(f"agencies refreshed: {sorted(scraped)}; skipped: {sorted(set(AGENCIES) - set(scraped))}")
+    print(f"agencies refreshed: {sorted(scraped)}; skipped: {sorted(set(registry) - set(scraped))}")
 
 
 if __name__ == "__main__":
