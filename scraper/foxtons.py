@@ -29,6 +29,7 @@ from .models import ListingDetail, ListingSummary
 
 BASE = "https://www.foxtons.co.uk"
 SEARCH_PATH = "/properties-to-rent"
+SALES_SEARCH_PATH = "/properties-for-sale"
 # Foxtons' own area slugs (checked 2026-10-09); a search for an area also lists neighbouring places, so results are
 # filtered to central postcode districts below.
 CENTRAL_AREAS = [
@@ -39,6 +40,7 @@ CENTRAL_AREAS = [
 ]
 CENTRAL_DISTRICT = re.compile(r"^(SW1[A-Z]?|W1[A-Z]?|WC[12][A-Z]?|EC[1-4][A-Z]?|SE1|SW3|SW5|SW7|SW10|W2|W8|W11|NW1|NW8)$")
 MAX_PAGES_PER_AREA = 15
+MAX_PAGES_PER_AREA_SALES = 8   # a sales search lists far more homes per area; keep the load light
 MIN_DELAY_SECONDS = 3.0
 http.HOST_DELAY["www.foxtons.co.uk"] = MIN_DELAY_SECONDS
 
@@ -95,15 +97,23 @@ def next_data(html: str) -> dict:
     return json.loads(m.group(1))["props"]["pageProps"]["pageData"]["data"]
 
 
-def to_summary(agency: str, item: dict) -> ListingSummary | None:
-    """None for anything we don't want: not a letting, already let, not advertised, or not central."""
-    if item.get("instructionType") != "letting" or item.get("isRecentLet") or not item.get("canWebAdvertise"):
+def to_summary(agency: str, item: dict, sales: bool = False) -> ListingSummary | None:
+    """None for anything we don't want: not a letting (or a sale, in sales mode), already let/sold, not advertised, or not central.
+    Sales: `priceFrom` is the asking price (`pricePcm` is a derived figure, not meaningful); new-build developments
+    (class "category", a price range for many units) are skipped."""
+    if sales:
+        if item.get("instructionType") != "sale" or item.get("isRecentSold") or item.get("class") == "category" or not item.get("canWebAdvertise"):
+            return None
+    elif item.get("instructionType") != "letting" or item.get("isRecentLet") or not item.get("canWebAdvertise"):
         return None
     district = (item.get("postcodeShort") or "").upper()
     if not CENTRAL_DISTRICT.match(district):
         return None
     ref = item.get("propertyReference")
-    pcm = item.get("pricePcm")
+    try:
+        pcm = float(item.get("priceFrom")) if sales else item.get("pricePcm")
+    except (TypeError, ValueError):
+        return None
     if not ref or not pcm:
         return None
     street = (item.get("streetName") or "").strip()
@@ -114,9 +124,9 @@ def to_summary(agency: str, item: dict) -> ListingSummary | None:
         source_id=ref,
         agency=agency,
         platform="foxtons",
-        url=f"{BASE}{SEARCH_PATH}/{district.lower()}/{ref}",
+        url=f"{BASE}{SALES_SEARCH_PATH if sales else SEARCH_PATH}/{district.lower()}/{ref}",
         address=address,
-        price_text=f"£{int(round(pcm)):,} pcm",
+        price_text=f"£{int(round(pcm)):,}" if sales else f"£{int(round(pcm)):,} pcm",
         price_pcm=float(pcm),
         bedrooms=item.get("bedrooms"),
         bathrooms=item.get("bathrooms"),
@@ -134,8 +144,9 @@ def _photos(item: dict) -> list[str]:
 class FoxtonsScraper(PlatformScraper):
     platform = "foxtons"
 
-    def __init__(self, user_agent: str | None = None, areas: list[str] | None = None) -> None:
+    def __init__(self, user_agent: str | None = None, areas: list[str] | None = None, sales: bool = False) -> None:
         self.user_agent = user_agent
+        self.sales = sales
         self.areas = areas or CENTRAL_AREAS
         self._items: dict[str, dict] = {}
         self._rules: list[tuple[bool, re.Pattern]] | None = None
@@ -149,14 +160,14 @@ class FoxtonsScraper(PlatformScraper):
     def search(self, agency: str, search_url: str, max_pages: int = 5) -> Iterator[ListingSummary]:
         seen: set[str] = set()
         for area in self.areas:
-            for page in range(1, MAX_PAGES_PER_AREA + 1):
-                path = f"{SEARCH_PATH}/{area}" + (f"?page={page}" if page > 1 else "")
+            for page in range(1, (MAX_PAGES_PER_AREA_SALES if self.sales else MAX_PAGES_PER_AREA) + 1):
+                path = f"{SALES_SEARCH_PATH if self.sales else SEARCH_PATH}/{area}" + (f"?page={page}" if page > 1 else "")
                 self._check_robots(path)
                 data = next_data(http.get(BASE + path, timeout=30, user_agent=self.user_agent))
                 items = data.get("data") or []
                 central = 0
                 for item in items:
-                    summary = to_summary(agency, item)
+                    summary = to_summary(agency, item, self.sales)
                     if summary is None:
                         continue
                     central += 1

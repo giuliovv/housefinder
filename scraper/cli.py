@@ -48,7 +48,7 @@ def build_scraper(cfg: AgencyConfig):
     if cfg.platform == "themed":
         return ThemedScraper(THEMES[cfg.theme], user_agent=cfg.user_agent)
     if cfg.platform == "foxtons":
-        return FoxtonsScraper(user_agent=cfg.user_agent)
+        return FoxtonsScraper(user_agent=cfg.user_agent, sales="properties-for-sale" in cfg.search_url)
     if cfg.platform == "expertagent":
         return ExpertAgentScraper(user_agent=cfg.user_agent)
     if cfg.platform == "propertyhive":

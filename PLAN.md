@@ -504,3 +504,8 @@ Add to this list; move an item into its own dated section when work starts.
 - **Area pages built from our own aggregates** (median rent by area and size, new and dropped counts) for SEO: no agency photos or listings copied.
 - **Click-through measurement:** total clicks per day and which result position was clicked (top 3, 4-10, 11+, by sort), to check the ranking puts good homes first.
 - **Permission/feed requests to blocked agencies** (Homeflow four, Chase Apartments, Stirling Ackroyd, others) once `hello@houseswipe.uk` is in use.
+
+## Notes 2026-12-04 (buy-side data collection)
+- Sales collector added (`scraper.refresh --market sales`, `.github/workflows/refresh-sales.yml`, docs/sales.md): 70 agencies plus Stirling via the Ireland worker (own 48h cooldown, staggered 24h from lettings). Collection only, nothing on the site reads it.
+- Foxtons for-sale pages added on the owner's explicit say-so ("Yes to all", 2026-12-04): the 2026-10-09 accepted risk (website terms restrict reuse) is extended to the sales search pages, with every existing safeguard kept (kill switch, robots check per URL, central London only, 3 s delay, no detail pages), read every second day.
+- Homeflow agencies remain uncollectable (Cloudflare challenge, not bypassed by policy) for sales as for lettings.

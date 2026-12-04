@@ -30,7 +30,12 @@ def candidates(cfg) -> list[str]:
         out += [re.sub(r"property-lettings/properties-(?:available-)?to-rent-in-(london[a-z-]*)", r"property-sales/properties-for-sale-in-\1", u),
                 u.replace("lettings/properties-available-to-rent-in-london-and-kent", "sales/properties-for-sale-in-london-and-kent")]
     elif p == "acquaint":
-        out += [re.sub(r"mode=1", "mode=2", u), re.sub(r"mode=1", "mode=0", u)]
+        # mode=0 is sales, mode=1 lettings; the sales menu id is usually one below the lettings one
+        m = re.search(r"menuID=(\d+)", u)
+        base = u.split("?")[0]
+        if m:
+            out += [f"{base}?mode=0&menuID={int(m.group(1)) - 1}", f"{base}?mode=0&menuID={m.group(1)}"]
+        out += [f"{base}?mode=0"]
     elif p == "themed":
         out += [u.replace("/property-to-rent/", "/property-for-sale/").replace("/properties-to-rent/", "/properties-for-sale/").replace("/to-rent/", "/for-sale/").replace("property-lettings", "property-sales").replace("/property/property-to-rent/", "/property/property-for-sale/")]
     return [c for i, c in enumerate(out) if c != u and c not in out[:i]]

@@ -5,8 +5,7 @@ listings and history files and never touches the lettings data or the site. For 
 
 Each URL was checked on 2026-12-04 with scripts/discover_sales_urls.py: the platform's own parser finds listing cards
 on it. Left out for now:
-  * homeflow agencies and Foxtons (need the dev host's real browser / own handling),
-  * acquaint agencies (the sales menu id differs per agency),
+  * homeflow agencies: behind a Cloudflare challenge since 2026-10-07 (not bypassed, by policy: same as their lettings),
   * Stirling Ackroyd (only the Ireland worker may request it, see infra/stirling-worker/README.md; its sales URL is WORKER_ONLY_SALES_URLS),
   * mayandco (its sales page showed no listings).
 In sales mode every parser still writes the asking price into `price_pcm` (see scraper/price.py MARKET).
@@ -18,6 +17,14 @@ import dataclasses
 from .agencies import AGENCIES, AgencyConfig
 
 SALES_SEARCH_URLS: dict[str, str] = {
+    "albanyresidential": "https://www.albanyresidential.com/properties.aspx?mode=0&menuID=4",
+    "amberandco": "https://www.amberandco.co.uk/properties.aspx?mode=0&menuID=49",
+    "ashdownmarks": "https://www.ashdownmarks.co.uk/properties.aspx?mode=0&menuID=3",
+    "austinchambers": "https://www.austinchambers.co.uk/properties.aspx?mode=0&menuID=30",
+    "bryants": "https://www.bryantsestateagents.co.uk/properties.aspx?mode=0&menuID=2",
+    "homefullstop": "https://www.homefullstop.com/properties.aspx?mode=0&menuID=49",
+    "johnwilcox": "https://www.johnwilcox.co.uk/properties.aspx?mode=0&menuID=39",
+    "kingsaccommodation": "https://www.kingsaccommodation.co.uk/properties.aspx?mode=0&menuID=3",
     "ajrproperty": "https://ajrproperty.com/properties/for-sale",
     "allanhoward": "https://www.allanhoward.co.uk/results?querytype=7&market=1&displayperpage=12",
     "amandaroberts": "https://www.amandaroberts.co.uk/properties-for-sale",
@@ -36,6 +43,7 @@ SALES_SEARCH_URLS: dict[str, str] = {
     "dexters": "https://www.dexters.co.uk/property-sales/properties-for-sale-in-london",
     "edmund": "https://edmund.co.uk/properties/for-sale",
     "ejpr": "https://ejpr.co.uk/properties/for-sale",
+    "foxtons": "https://www.foxtons.co.uk/properties-for-sale",
     "elegantpropertygroup": "https://www.elegantpropertygroup.co.uk/properties-for-sale",
     "eliteandco": "https://www.eliteandco.co.uk/properties-for-sale",
     "frostproperty": "https://www.frostproperty.co.uk/sales/properties-for-sale",
@@ -92,6 +100,10 @@ def worker_sales_config(key: str) -> AgencyConfig:
     return dataclasses.replace(AGENCIES[key], search_url=WORKER_ONLY_SALES_URLS[key])
 
 
+# per-agency settings that differ for sales: Foxtons' sales search lists many more homes, so it is read every second day
+SALES_OVERRIDES: dict[str, dict] = {"foxtons": {"scrape_every_days": 2}}
+
+
 def sales_agencies() -> dict[str, AgencyConfig]:
     """The lettings configs with their search URL swapped for the sales one (same platform, theme, politeness settings)."""
-    return {key: dataclasses.replace(AGENCIES[key], search_url=url) for key, url in SALES_SEARCH_URLS.items()}
+    return {key: dataclasses.replace(AGENCIES[key], search_url=url, **SALES_OVERRIDES.get(key, {})) for key, url in SALES_SEARCH_URLS.items()}

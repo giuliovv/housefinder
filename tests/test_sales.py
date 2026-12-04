@@ -82,3 +82,42 @@ def test_estatetrack_reads_sale_cards() -> None:
     assert summary is not None
     assert summary.source_id == "rowsley-avenue-london-nw4-2"
     assert summary.url == "https://squiresestates.co.uk/property-for-sale/rowsley-avenue-london-nw4-2"
+
+
+def _foxtons_item(**over):
+    item = {"instructionType": "sale", "class": "instruction", "canWebAdvertise": 1, "postcodeShort": "SW1P", "propertyReference": "chpk4337010",
+            "priceFrom": "2280000", "pricePcm": 9880000, "bedrooms": 3, "bathrooms": 2, "streetName": "John Islip Street", "locationName": "Westminster",
+            "isRecentSold": False, "isUnderOffer": False}
+    item.update(over)
+    return item
+
+
+def test_foxtons_sale_uses_the_asking_price_and_sales_url() -> None:
+    from scraper.foxtons import to_summary
+
+    summary = to_summary("foxtons", _foxtons_item(), sales=True)
+    assert summary is not None
+    assert summary.price_pcm == 2280000.0 and summary.price_text == "£2,280,000"
+    assert summary.url == "https://www.foxtons.co.uk/properties-for-sale/sw1p/chpk4337010"
+
+
+def test_foxtons_sales_skips_sold_developments_and_non_central() -> None:
+    from scraper.foxtons import to_summary
+
+    assert to_summary("foxtons", _foxtons_item(isRecentSold=True), sales=True) is None
+    assert to_summary("foxtons", _foxtons_item(**{"class": "category"}), sales=True) is None
+    assert to_summary("foxtons", _foxtons_item(postcodeShort="N1"), sales=True) is None
+    assert to_summary("foxtons", _foxtons_item(instructionType="letting"), sales=True) is None
+    assert to_summary("foxtons", _foxtons_item(priceFrom=None), sales=True) is None
+
+
+def test_foxtons_lettings_are_unchanged() -> None:
+    from scraper.foxtons import to_summary
+
+    rent = to_summary("foxtons", {"instructionType": "letting", "canWebAdvertise": 1, "postcodeShort": "SW7", "propertyReference": "x1", "pricePcm": 3000})
+    assert rent is not None and rent.price_text == "£3,000 pcm" and "/properties-to-rent/" in rent.url
+
+
+def test_foxtons_sales_is_read_every_second_day() -> None:
+    assert sales_agencies()["foxtons"].scrape_every_days == 2
+    assert "acquaint" in {c.platform for c in sales_agencies().values()}

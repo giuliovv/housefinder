@@ -57,7 +57,7 @@ class AcquaintScraper(PlatformScraper):
             html = http.post(urljoin(search_url, form.get("action") or search_url), data, user_agent=self.user_agent, session=session)
 
     def _parse_card(self, agency: str, card: Tag, page_url: str) -> ListingSummary | None:
-        link = card.select_one('h3 a[href*="property-for-rent-"]')
+        link = card.select_one('h3 a[href*="property-for-rent-"], h3 a[href*="property-for-sale-"]')
         if link is None:
             return None
         match = _CODE_RE.search(link["href"])
