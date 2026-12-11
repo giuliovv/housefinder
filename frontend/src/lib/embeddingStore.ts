@@ -123,6 +123,7 @@ export async function loadEmbeddingStore(): Promise<EmbeddingStore> {
     const index: RankingIndex = await indexRes.json();
     const buffer = await binRes.arrayBuffer();
     const { count } = index;
+    if (buffer.byteLength !== count * 4 + count * dim) throw new Error(`ranking.bin is ${buffer.byteLength} bytes, expected ${count * 4 + count * dim} (stale cache?)`);
     const scales = new Float32Array(buffer, 0, count);
     const q = new Int8Array(buffer, count * 4, count * dim);
 

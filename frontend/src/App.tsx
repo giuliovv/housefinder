@@ -510,6 +510,9 @@ function App({ labVariant }: { labVariant?: "board" | "board-v4" | "board-v5" } 
   // the listings (browse.json, falling back to the full listings.json) and the ranking matrix load once someone opens Browse or
   // Saved, or has swiped enough that matches are about to be wanted (match moments start at 15 swipes).
   const [needData, setNeedData] = useState(false);
+  // the ranking matrix is big (13 MB); if it fails to download Browse says so and offers a retry instead of looking like an unfinished taste read
+  const [rankingFailed, setRankingFailed] = useState(false);
+  const [rankingAttempt, setRankingAttempt] = useState(0);
   useEffect(() => {
     if (board || tab !== "style" || swipeTotal >= NEED_DATA_AFTER_SWIPES) setNeedData(true);
   }, [board, tab, swipeTotal]);
@@ -530,9 +533,9 @@ function App({ labVariant }: { labVariant?: "board" | "board-v4" | "board-v5" } 
     if (!needData || !rawStore || (board && tab === "style" && swipeTotal < NEED_DATA_AFTER_SWIPES)) return;
     rawStore
       .ensureRanking()
-      .then(() => setRankingReady(true))
-      .catch((err) => console.error("ranking data failed to load", err));
-  }, [needData, rawStore, board, tab, swipeTotal]);
+      .then(() => { setRankingReady(true); setRankingFailed(false); })
+      .catch((err) => { console.error("ranking data failed to load", err); setRankingFailed(true); });
+  }, [needData, rawStore, board, tab, swipeTotal, rankingAttempt]);
 
   // anonymous usage counters (see lib/stats.ts)
   useEffect(() => {
@@ -854,7 +857,7 @@ function App({ labVariant }: { labVariant?: "board" | "board-v4" | "board-v5" } 
           )}
           {board && visible.length === 0 && <div className="board__zero"><span>NO HOMES IN THIS SEARCH</span><h2>Nothing fits <em>all</em> of that</h2><p>{zeroSuggestions.length > 0 ? `Drop ${zeroSuggestions[0].label} to see ${zeroSuggestions[0].count} ${zeroSuggestions[0].count === 1 ? "home" : "homes"}.` : "Try widening your search. Your saved homes and style are still here."}</p>{zeroSuggestions.map((s) => <button key={s.key} onClick={() => removeOneFilter(s.key)}>Remove {s.label} · +{s.count}</button>)}{activeFilterCount > 0 && <button onClick={clearFilters}>Clear all filters</button>}</div>}
           <main className="listing-grid app__results" ref={resultsRef}>
-            {board && listings && !hasPreference && <TastePromptCard rated={swipeTotal} likes={likedCount} passes={dislikedCount} photos={undecided.slice(0, 3).map((p) => p.url)} onSwipe={() => setTab("style")} />}
+            {board && listings && !hasPreference && <TastePromptCard rated={swipeTotal} likes={likedCount} passes={dislikedCount} loadFailed={rankingFailed} onRetry={() => { setRankingFailed(false); setRankingAttempt((n) => n + 1); }} photos={undecided.slice(0, 3).map((p) => p.url)} onSwipe={() => setTab("style")} />}
             {visible.filter((l) => listingKey(l) !== pinnedKey).slice(0, shownCount).map((listing) => (
               board && !boardV4 ? <BoardListingCard
                 key={listingKey(listing)}

@@ -14,6 +14,11 @@ describe("promptCopy", () => {
     expect(c.text).toContain("passed on only 1");
     expect(c.button).toBe("Pass on a few photos");
   });
+  it("says the data failed to load when the read is fine but the ranking download failed", () => {
+    expect(promptCopy(732, 300, 432, true).button).toBe("Try again");
+    expect(promptCopy(732, 300, 432, true).text).toContain("didn't load");
+    expect(promptCopy(732, 0, 732, true).button).toBe("Like a few photos"); // a missing read is still the problem to fix first
+  });
   it("keeps the generic wording when both counts are fine or nothing is rated yet", () => {
     expect(promptCopy(12, 5, 7).text).toContain("Swipe a few more");
     expect(promptCopy(0, 0, 0).button).toBe("Swipe a few photos");
