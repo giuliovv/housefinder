@@ -24,13 +24,14 @@ from .estatetrack import EstateTrackScraper
 from .expertagent import ExpertAgentScraper
 from .homeflow import HomeflowScraper
 from .starberry import StarberryScraper
-from .propertyhive import HEALTHYPIXELS_THEME, STIRLINGACKROYD_THEME, STOCK_THEME, VECO_THEME, PropertyHiveScraper
+from .propertyhive import ANDREWREEVES_THEME, HEALTHYPIXELS_THEME, STIRLINGACKROYD_THEME, STOCK_THEME, VECO_THEME, PropertyHiveScraper
 
 PROPERTYHIVE_THEMES = {
     "healthypixels": HEALTHYPIXELS_THEME,
     "veco": VECO_THEME,
     "stock": STOCK_THEME,
     "stirlingackroyd": STIRLINGACKROYD_THEME,
+    "andrewreeves": ANDREWREEVES_THEME,
 }
 
 

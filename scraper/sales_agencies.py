@@ -28,7 +28,7 @@ SALES_SEARCH_URLS: dict[str, str] = {
     "ajrproperty": "https://ajrproperty.com/properties/for-sale",
     "allanhoward": "https://www.allanhoward.co.uk/results?querytype=7&market=1&displayperpage=12",
     "amandaroberts": "https://www.amandaroberts.co.uk/properties-for-sale",
-    "andrewreeves": "https://andrewreeves.co.uk/search-results/?department=residential-sales",
+    "andrewreeves": "https://andrewreeves.co.uk/property-search/?ar_department=residential-sales",
     "battersea9elms": "https://www.battersea9elms.co.uk/property-sales/properties-for-sale-in-london",
     "benhamandreeves": "https://www.benhams.com/properties-for-sale/",
     "bgibson": "https://www.bgibson.co.uk/results?querytype=7&market=1&displayperpage=12",

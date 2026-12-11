@@ -167,6 +167,27 @@ VECO_THEME = PropertyHiveTheme(
 )
 
 
+# andrewreeves.co.uk after its late-2026 redesign (Bricks builder): one results page with every listing as
+# `article.arm-card`, no pagination, fixed class names (`arm-*`); detail pages use `ar-sp-*` blocks and a Bricks gallery whose
+# `<li>` items hold the full-size lightbox links. Verified 2026-12-11; the old `li.type-property` markup is gone.
+ANDREWREEVES_THEME = PropertyHiveTheme(
+    name="andrewreeves",
+    card_selector="article.arm-card",
+    card_link_selector=".arm-title a[href]",
+    card_address_selector=".arm-title a",
+    card_price_selector=".arm-price",
+    card_thumb_selector="img.arm-image",
+    card_bedrooms_selector=".arm-beds",
+    card_bathrooms_selector=".arm-baths",
+    card_receptions_selector=".arm-receptions",
+    card_status_selector=".arm-status",
+    description_selector=".bricks-builder-property-full-description .description-contents",
+    features_item_selector=".ar-sp-features li",
+    gallery_container_selector=".ar-sp-gallery",
+    gallery_item_selector=":scope > li",
+)
+
+
 class PropertyHiveScraper(PlatformScraper):
     platform = "propertyhive"
 

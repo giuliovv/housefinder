@@ -153,8 +153,8 @@ AGENCIES: dict[str, AgencyConfig] = {
     ),
     "andrewreeves": AgencyConfig(
         key="andrewreeves", name="Andrew Reeves", platform="propertyhive",
-        search_url="https://andrewreeves.co.uk/search-results/?department=residential-lettings",
-        propertyhive_theme="stock", london_only=True,
+        search_url="https://andrewreeves.co.uk/property-search/?ar_department=residential-lettings",
+        propertyhive_theme="andrewreeves", london_only=True,
     ),
     "spencermunson": AgencyConfig(
         key="spencermunson", name="Spencer Munson", platform="propertyhive",

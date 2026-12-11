@@ -111,3 +111,39 @@ def test_search_finds_all_cards_and_pagination_link_veco() -> None:
     next_link = soup.select_one("a.next.page-numbers")
     assert next_link is not None
     assert "/page/2/" in next_link["href"]
+
+
+def test_search_cards_andrewreeves_redesign() -> None:
+    """andrewreeves.co.uk's 2026 Bricks redesign: article.arm-card cards on one page, no pagination."""
+    from scraper.propertyhive import ANDREWREEVES_THEME
+
+    scraper = PropertyHiveScraper(theme=ANDREWREEVES_THEME)
+    soup = BeautifulSoup((FIXTURES / "andrewreeves_search.html").read_text(), "html.parser")
+    cards = soup.select(ANDREWREEVES_THEME.card_selector)
+    summaries = [s for c in cards if (s := scraper._parse_card("andrewreeves", c)) is not None]
+    assert len(summaries) == 6
+    first = summaries[0]
+    assert first.address.startswith("Lesley Court")
+    assert first.price_text == "£2,950 pcm" and first.price_pcm == 2950.0
+    assert (first.bedrooms, first.bathrooms) == (2, 1)
+    assert first.status == "To Let"
+    assert first.url == "https://andrewreeves.co.uk/property/lesley-court-23-33-strutton-ground-london-london-sw1p/"
+    assert first.source_id == "lesley-court-23-33-strutton-ground-london-london-sw1p"
+    assert soup.select_one("a.next.page-numbers") is None  # one page: the search stops here
+
+
+def test_parses_detail_page_andrewreeves(monkeypatch) -> None:
+    from scraper import http
+    from scraper.propertyhive import ANDREWREEVES_THEME
+
+    html = (FIXTURES / "andrewreeves_detail.html").read_text()
+    monkeypatch.setattr(http, "get", lambda *a, **k: html)
+    scraper = PropertyHiveScraper(theme=ANDREWREEVES_THEME)
+    soup = BeautifulSoup((FIXTURES / "andrewreeves_search.html").read_text(), "html.parser")
+    summary = scraper._parse_card("andrewreeves", soup.select_one(ANDREWREEVES_THEME.card_selector))
+    detail = scraper.detail("andrewreeves", summary)
+    assert "two double bedroom apartment" in detail.description
+    assert "Full Details" not in detail.description  # the section heading is not part of the text
+    assert "Balcony" in detail.key_features and "3rd floor - with lift" in detail.key_features
+    assert len(detail.photo_urls) == 7
+    assert all(u.endswith(".jpg") and "-1024x683" not in u for u in detail.photo_urls)  # full-size lightbox links, not thumbnails
